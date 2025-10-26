@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🌿 PhytoSense AI Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8/dist/teachablemachine-image.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+
+    body {
+      background: linear-gradient(to bottom right, #e8f5e9, #ffffff);
+      color: #2e7d32;
+      overflow-x: hidden;
+    }
+
+    header {
+      text-align: center;
+      padding: 2rem 1rem;
+      background: linear-gradient(90deg, #43a047, #66bb6a);
+      color: #fff;
+      border-bottom-left-radius: 25px;
+      border-bottom-right-radius: 25px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+      z-index: 1;
+      position: relative;
+    }
+
+    header h1 { font-size: 2.5rem; }
+    header p { font-weight: 400; margin-top: 0.5rem; font-size: 1.2rem; }
+
+    main { padding: 2rem; }
+
+    .cards { display: flex; flex-wrap: wrap; gap: 2rem; justify-content: center; opacity: 0; transition: opacity 0.8s ease; }
+    .cards.fade-in { opacity: 1; }
+
+    .card {
+      background: #ffffff;
+      padding: 2rem;
+      border-radius: 20px;
+      flex: 1 1 300px;
+      max-width: 400px;
+      box-shadow: 0 10px 20px rgba(46,125,50,0.2);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    .card:hover { transform: translateY(-8px); box-shadow: 0 15px 25px rgba(46,125,50,0.3); }
+    .chart-card { flex: 2 1 600px; max-width: 700px; background: #e8f5e9; }
+    .alert-card { background: #fff3e0; color: #e65100; }
+
+    #introOverlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: linear-gradient(to bottom right, #43a047, #66bb6a);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      padding: 2rem;
+      z-index: 9999;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #introOverlay.fade-out { opacity: 0; visibility: hidden; }
+
+    #introOverlay h2 { font-size: 3rem; margin-bottom: 1rem; }
+    #introOverlay p { font-size: 1.3rem; margin-bottom: 2rem; max-width: 600px; }
+    #getStartedBtn {
+      padding: 0.8rem 2rem;
+      font-size: 1.1rem;
+      background-color: #fff;
+      color: #2e7d32;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.3s ease, color 0.3s ease;
+    }
+    #getStartedBtn:hover {
+      background-color: #e8f5e9;
+      color: #1b5e20;
+    }
+
+    footer { text-align: center; padding: 1.5rem; margin-top: 2rem; color: #2e7d32; font-weight: 500; }
+
+    @media (max-width: 900px) {
+      .cards { flex-direction: column; align-items: center; }
+      .chart-card { max-width: 100%; }
+      #introOverlay h2 { font-size: 2.2rem; }
+      #introOverlay p { font-size: 1.1rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌿 PhytoSense Dashboard</h1>
+    <p>Smart Crop Disease Predictor</p>
+  </header>
+
+  <!-- Intro full screen overlay -->
+  <div id="introOverlay">
+    <h2>Welcome to PhytoSense AI</h2>
+    <p>PhytoSense AI is your smart crop monitoring assistant. It predicts disease risks using live temperature, humidity, and leaf analysis. Keep your plants healthy and maximize yield effortlessly!</p>
+    <button id="getStartedBtn">Get Started</button>
+  </div>
+
+  <main>
+    <section id="dashboardCards" class="cards">
+      <!-- Live Sensor Data -->
+      <div class="card">
+        <h2>🌡️ Live Sensor Data</h2>
+        <div class="sensor">
+          <p><b>Temperature:</b> <span id="temperature">--</span> °C</p>
+          <p><b>Humidity:</b> <span id="humidity">--</span> %</p>
+          <p><b>Calculated Disease Risk:</b> <span id="diseaseRisk">--</span></p>
+          <p><b>Suggestions:</b> <span id="suggestion">--</span></p>
+        </div>
+      </div>
+
+      <!-- Disease Probability Trend Chart -->
+      <div class="card chart-card">
+        <h2>📈 Disease Probability Trend</h2>
+        <div class="chart-wrap">
+          <canvas id="diseaseChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Alerts card -->
+      <div class="card alert-card">
+        <h2>🚨 Alerts</h2>
+        <p id="alert">No active disease warnings.</p>
+      </div>
+
+      <!-- Season & Location card -->
+      <div class="card context-card">
+        <h2>📍 Season & Location</h2>
+        <div class="context-grid">
+          <div>
+            <p><b>Location:</b> <span id="locationName">Detecting…</span></p>
+            <button id="setLocationBtn" class="mini-btn" type="button">Set manually</button>
+            <button id="detectLocationBtn" class="mini-btn" type="button">Use my GPS</button>
+          </div>
+          <div>
+            <p><b>Season:</b> <span id="seasonName">Calculating…</span></p>
+            <small class="muted">Auto-detected by month + hemisphere.</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plant Webcam Prediction -->
+      <div class="card">
+        <h2>🌱 Live Leaf Check</h2>
+        <div id="webcamContainer" style="text-align:center; margin-top:1rem;"></div>
+        <p style="margin-top:0.5rem;">Prediction: <span id="plantPrediction">None</span></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>AgriSense AI &copy; 2025</p>
+  </footer>
+
+  <script src="script.js"></script>
+  <script>
+    // ---------- Intro overlay fade ----------
+    const introOverlay = document.getElementById('introOverlay');
+    const dashboardCards = document.getElementById('dashboardCards');
+    const getStartedBtn = document.getElementById('getStartedBtn');
+
+    getStartedBtn.addEventListener('click', () => {
+      introOverlay.classList.add('fade-out');
+      setTimeout(() => {
+        dashboardCards.classList.add('fade-in');
+      }, 800);
+    });
+  </script>
+</body>
+</html>

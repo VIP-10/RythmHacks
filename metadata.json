@@ -1,0 +1,1 @@
+{"tfjsVersion":"1.7.4","tmVersion":"2.4.10","packageVersion":"0.8.4-alpha2","packageName":"@teachablemachine/image","timeStamp":"2025-10-26T02:04:49.188Z","userMetadata":{},"modelName":"tm-my-image-model","labels":["Diseased","Risk of disease","Healthy","None"],"imageSize":224}
